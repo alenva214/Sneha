@@ -117,6 +117,10 @@ def sanitize_output(result: Dict[str, Any]) -> Dict[str, Any]:
     Returns:
         Sanitized result
     """
+    # Ensure result is a dictionary
+    if not isinstance(result, dict):
+        raise ValueError(f"Expected dictionary, got {type(result).__name__}: {result}")
+    
     sanitized = result.copy()
     
     # Ensure lists are actually lists

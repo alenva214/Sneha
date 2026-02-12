@@ -22,6 +22,9 @@ GITHUB_TOKEN = os.getenv('GITHUB_TOKEN')
 if not GITHUB_TOKEN:
     raise ValueError("GITHUB_TOKEN not found in environment variables")
 
+# Ensure it's a string (Render sometimes passes as different types)
+GITHUB_TOKEN = str(GITHUB_TOKEN).strip()
+
 app = Flask(__name__, static_folder='static')
 CORS(app)  # Enable CORS for all routes
 

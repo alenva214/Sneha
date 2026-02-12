@@ -100,6 +100,7 @@ def analyze_chunk(client: ChatCompletionsClient, text: str) -> Dict[str, Any]:
     Raises:
         Exception: If analysis fails or JSON is invalid
     """
+    response_text = ""
     try:
         prompt = get_user_prompt(text)
         
@@ -125,6 +126,11 @@ def analyze_chunk(client: ChatCompletionsClient, text: str) -> Dict[str, Any]:
         
         # Parse JSON
         result = json.loads(response_text)
+        
+        # Ensure result is a dictionary
+        if not isinstance(result, dict):
+            raise Exception(f"Expected dictionary, got {type(result).__name__}")
+        
         return result
         
     except json.JSONDecodeError as e:
