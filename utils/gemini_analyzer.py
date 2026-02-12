@@ -4,27 +4,9 @@ AI analyzer module using GitHub Models with strict hallucination prevention.
 
 import os
 from azure.ai.inference import ChatCompletionsClient
-from azure.ai.inference.models import SystemMessage, UserMessage
 from azure.core.credentials import AzureKeyCredential
 import json
 from typing import Dict, List, Any
-
-
-class GitHubTokenCredential:
-    """Custom credential for GitHub Models API."""
-    
-    def __init__(self, token: str):
-        if not isinstance(token, str):
-            raise ValueError(f"Token must be a string, got {type(token)}")
-        self.token = token.strip()
-    
-    def get_token(self, *args, **kwargs):
-        """Return token in the format expected by Azure SDK."""
-        from azure.core.credentials import AccessToken
-        from datetime import datetime, timedelta
-        # Return token with far future expiry
-        expiry = datetime.now() + timedelta(days=365)
-        return AccessToken(self.token, int(expiry.timestamp()))
 
 
 # System prompt for hallucination prevention
@@ -97,28 +79,22 @@ def initialize_client(api_key: str) -> ChatCompletionsClient:
     
     # Ensure api_key is a clean string
     if not isinstance(api_key, str):
-        raise ValueError(f"API key must be a string, got {type(api_key)}")
+        raise ValueError(f"API key must be a string, got {type(api_key).__name__}: {repr(api_key)}")
     
     api_key = api_key.strip()
     
-    # Create client - try both authentication methods
+    if not api_key:
+        raise ValueError("API key is empty after stripping")
+    
+    # Create client with AzureKeyCredential (standard method for GitHub Models)
     try:
-        # Method 1: Use custom GitHubTokenCredential
         client = ChatCompletionsClient(
             endpoint=endpoint,
-            credential=GitHubTokenCredential(api_key),
+            credential=AzureKeyCredential(api_key),
         )
-    except Exception as e1:
-        try:
-            # Method 2: Fallback to AzureKeyCredential
-            client = ChatCompletionsClient(
-                endpoint=endpoint,
-                credential=AzureKeyCredential(api_key),
-            )
-        except Exception as e2:
-            raise Exception(f"Failed to initialize client. Method 1: {str(e1)}. Method 2: {str(e2)}")
-    
-    return client
+        return client
+    except Exception as e:
+        raise Exception(f"Failed to initialize GitHub Models client: {type(e).__name__}: {str(e)}")
 
 
 def analyze_chunk(client: ChatCompletionsClient, text: str) -> Dict[str, Any]:
@@ -139,10 +115,11 @@ def analyze_chunk(client: ChatCompletionsClient, text: str) -> Dict[str, Any]:
     try:
         prompt = get_user_prompt(text)
         
+        # Use dictionary format for messages instead of SystemMessage/UserMessage
         response = client.complete(
             messages=[
-                SystemMessage(SYSTEM_PROMPT),
-                UserMessage(prompt),
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
             ],
             temperature=0.3,  # Lower temperature for more deterministic output
             top_p=0.9,

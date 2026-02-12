@@ -126,10 +126,23 @@ def analyze():
             chunks = chunk_text(text, max_tokens=6000)
         
         # Analyze using GitHub Models
-        result = analyze_document(GITHUB_TOKEN, text, chunks)
+        try:
+            result = analyze_document(GITHUB_TOKEN, text, chunks)
+        except Exception as api_error:
+            return jsonify({
+                "error": f"AI API error: {str(api_error)}",
+                "error_type": type(api_error).__name__
+            }), 500
         
         # Sanitize output
-        result = sanitize_output(result)
+        try:
+            result = sanitize_output(result)
+        except Exception as sanitize_error:
+            return jsonify({
+                "error": f"Output sanitization error: {str(sanitize_error)}",
+                "error_type": type(sanitize_error).__name__,
+                "raw_result": str(result)[:500]  # First 500 chars for debugging
+            }), 500
         
         # Validate output
         is_valid, error_msg = validate_analysis_output(result)
@@ -151,7 +164,8 @@ def analyze():
         
     except Exception as e:
         return jsonify({
-            "error": f"Analysis failed: {str(e)}"
+            "error": f"Analysis failed: {str(e)}",
+            "error_type": type(e).__name__
         }), 500
 
 
