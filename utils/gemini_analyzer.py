@@ -10,6 +10,23 @@ import json
 from typing import Dict, List, Any
 
 
+class GitHubTokenCredential:
+    """Custom credential for GitHub Models API."""
+    
+    def __init__(self, token: str):
+        if not isinstance(token, str):
+            raise ValueError(f"Token must be a string, got {type(token)}")
+        self.token = token.strip()
+    
+    def get_token(self, *args, **kwargs):
+        """Return token in the format expected by Azure SDK."""
+        from azure.core.credentials import AccessToken
+        from datetime import datetime, timedelta
+        # Return token with far future expiry
+        expiry = datetime.now() + timedelta(days=365)
+        return AccessToken(self.token, int(expiry.timestamp()))
+
+
 # System prompt for hallucination prevention
 SYSTEM_PROMPT = """You are a professional financial research analyst.
 
@@ -78,10 +95,28 @@ def initialize_client(api_key: str) -> ChatCompletionsClient:
     """
     endpoint = "https://models.inference.ai.azure.com"
     
-    client = ChatCompletionsClient(
-        endpoint=endpoint,
-        credential=AzureKeyCredential(api_key),
-    )
+    # Ensure api_key is a clean string
+    if not isinstance(api_key, str):
+        raise ValueError(f"API key must be a string, got {type(api_key)}")
+    
+    api_key = api_key.strip()
+    
+    # Create client - try both authentication methods
+    try:
+        # Method 1: Use custom GitHubTokenCredential
+        client = ChatCompletionsClient(
+            endpoint=endpoint,
+            credential=GitHubTokenCredential(api_key),
+        )
+    except Exception as e1:
+        try:
+            # Method 2: Fallback to AzureKeyCredential
+            client = ChatCompletionsClient(
+                endpoint=endpoint,
+                credential=AzureKeyCredential(api_key),
+            )
+        except Exception as e2:
+            raise Exception(f"Failed to initialize client. Method 1: {str(e1)}. Method 2: {str(e2)}")
     
     return client
 
